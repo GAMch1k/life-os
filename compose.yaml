@@ -2,7 +2,7 @@ name: lifeos
 
 services:
   postgres:
-    image: ${LIFE_OS_POSTGRES_IMAGE:-postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b}
+    image: ${LIFE_OS_POSTGRES_IMAGE:-postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71}
     restart: unless-stopped
     # Only the admin login: postgres-provision creates the services' databases
     # and logins.
@@ -525,7 +525,7 @@ services:
       # postgres' image, default included. On a line of its own, so that
       # Dependabot's update of that image changes this default with it.
       args:
-        POSTGRES_IMAGE: "${LIFE_OS_POSTGRES_IMAGE:-postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b}"
+        POSTGRES_IMAGE: "${LIFE_OS_POSTGRES_IMAGE:-postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71}"
     environment:
       SERVICE_NAME: backup
       LIFE_OS_TRUSTED_KEYS: "${LIFE_OS_TRUSTED_KEYS:-}"
@@ -991,7 +991,7 @@ services:
   # LIFE_OS_NTFY_PUBLIC_URL. The rest of its configuration is here too, as
   # ntfy's NTFY_* variables, so that no file of the repository is needed.
   ntfy:
-    image: ${LIFE_OS_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573}
+    image: ${LIFE_OS_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.2@sha256:ca35419d29a834824db2440fa9320897fbe40b026c5fc2360c76ed3501b5e716}
     profiles: [ntfy]
     command: ["serve"]
     environment:
@@ -1058,7 +1058,7 @@ services:
   # tunnel configuration, and the token comes only from the ignored .env. See
   # docs/operations/cloudflare.md.
   cloudflared:
-    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d}
+    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6}
     profiles: [cloudflare]
     command: ["tunnel", "--metrics", "127.0.0.1:20241", "--management-diagnostics=false", "run"]
     environment:
