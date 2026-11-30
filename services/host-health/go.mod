@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/GAMch1k/life-os/pkg v0.0.0
 	github.com/gofiber/fiber/v3 v3.7.0
-	github.com/oapi-codegen/runtime v1.9.0
+	github.com/oapi-codegen/runtime v1.9.1
 	golang.org/x/sys v0.50.0
 )
 
