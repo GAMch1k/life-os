@@ -71,6 +71,6 @@
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.1"
     },
-    "@better-auth/core": "1.7.22"
+    "@better-auth/core": "$better-auth"
   }
 }
