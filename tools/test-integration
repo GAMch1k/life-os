@@ -6,7 +6,7 @@ set -euo pipefail
 # that reads a *_TEST_DATABASE_URL (or pkg's DATABASE_TEST_URL), and
 # tools/test-restore-database. CI runs it (docs/operations/ci.md).
 #
-#   docker run --rm -d --name lifeos-it-pg -p 127.0.0.1:55442:5432 -e POSTGRES_PASSWORD=test postgres:18.6-alpine
+#   docker run --rm -d --name lifeos-it-pg -p 127.0.0.1:55442:5432 -e POSTGRES_PASSWORD=test postgres:18.7-alpine
 #   INTEGRATION_TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:55442/postgres tools/test-integration
 #
 # The URL is a superuser's. Each variable gets a fresh database of its own,

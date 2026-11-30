@@ -82,7 +82,7 @@ var fixtureContainers = []struct {
 	memory    uint64
 	cpu       float64
 }{
-	{docker.Container{ID: "0a1b2c3d4e01", Name: "lifeos-postgres-1", Project: "lifeos", Service: "postgres", Image: "postgres:18.6-alpine", State: "running", Health: "healthy"}, 310 * 1024 * 1024, 0.05},
+	{docker.Container{ID: "0a1b2c3d4e01", Name: "lifeos-postgres-1", Project: "lifeos", Service: "postgres", Image: "postgres:18.7-alpine", State: "running", Health: "healthy"}, 310 * 1024 * 1024, 0.05},
 	{docker.Container{ID: "0a1b2c3d4e02", Name: "lifeos-whisper-1", Project: "lifeos", Service: "whisper", Image: "lifeos-whisper", State: "running", Health: "healthy"}, 1900 * 1024 * 1024, 0.3},
 	{docker.Container{ID: "0a1b2c3d4e03", Name: "lifeos-dashboard-1", Project: "lifeos", Service: "dashboard", Image: "lifeos-dashboard", State: "running"}, 180 * 1024 * 1024, 0.05},
 	{docker.Container{ID: "0a1b2c3d4e04", Name: "homeassistant", Project: "homeassistant", Service: "homeassistant", Image: "ghcr.io/home-assistant/home-assistant:stable", State: "running", Health: "healthy"}, 600 * 1024 * 1024, 0.5},
