@@ -131,6 +131,25 @@ runs:
         profiles=$(IFS=,; printf '%s' "${module_ids[*]}")
         [[ "$MODULES" != core ]] || profiles=
         COMPOSE_PROFILES=$profiles timeout --kill-after=1m 30m docker compose build --pull
+    # The service user must stay lifeos 100:101: Inbox's and Voice's
+    # volumes hold files of 100:101, and the backup reads Inbox's images as
+    # group 101 (LIFE_OS_INBOX_MEDIA_GID). Each Dockerfile checks it too.
+    - name: The service user is lifeos, 100:101
+      if: steps.build.outcome == 'success'
+      shell: bash
+      env:
+        MODULES: ${{ inputs.modules }}
+      run: |
+        images=(lifeos-inbox)
+        [[ "$MODULES" == core ]] || images+=(lifeos-voice)
+        for image in "${images[@]}"; do
+          ids=$(docker run --rm --network none --entrypoint id "$image")
+          echo "$image: $ids"
+          if [[ "$ids" != "uid=100(lifeos) gid=101(lifeos)"* ]]; then
+            echo "::error::$image runs as $ids, not uid=100(lifeos) gid=101(lifeos)"
+            exit 1
+          fi
+        done
 
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:

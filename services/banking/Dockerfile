@@ -18,8 +18,13 @@ LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
 # Alpine's security fixes land in between, and the release's Trivy gate fails
 # on a HIGH or CRITICAL vulnerability that has a fix: the build upgrades the
 # packages (SEC-IMG).
-RUN apk upgrade --no-cache \
-    && addgroup -S lifeos && adduser -S -G lifeos lifeos
+# lifeos is uid 100, gid 101 in every image: existing volumes hold files
+# owned by 100:101, and compose's LIFE_OS_INBOX_MEDIA_GID defaults to 101.
+# It is made before apk runs, which may add system users of its own
+# (busybox 1.37.0-r32 adds klogd), and the build fails if the ids move.
+RUN addgroup -S -g 101 lifeos && adduser -S -u 100 -G lifeos lifeos \
+    && apk upgrade --no-cache \
+    && test "$(id -u lifeos):$(id -g lifeos)" = 100:101
 USER lifeos
 COPY --from=build /out/service /service
 
