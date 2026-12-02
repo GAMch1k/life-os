@@ -26,10 +26,16 @@ LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
 # packages. gosu is the PostgreSQL entrypoint's, which this image never runs;
 # its old Go standard library was all of the image's remaining findings
 # (SEC-IMG).
-RUN apk upgrade --no-cache \
+# lifeos is uid 100, gid 101 in every image: existing volumes hold files
+# owned by 100:101, and compose's LIFE_OS_INBOX_MEDIA_GID defaults to 101.
+# It is made before apk runs, which may add system users of its own
+# (busybox 1.37.0-r32 adds klogd), and the build fails if the ids move.
+# compose.yaml runs this service as LIFE_OS_BACKUP_RUNTIME_UID instead.
+RUN addgroup -S -g 101 lifeos && adduser -S -u 100 -G lifeos lifeos \
+    && apk upgrade --no-cache \
     && rm /usr/local/bin/gosu \
-    && addgroup -S lifeos && adduser -S -G lifeos lifeos \
-    && mkdir -p /etc/lifeos/postgres
+    && mkdir -p /etc/lifeos/postgres \
+    && test "$(id -u lifeos):$(id -g lifeos)" = 100:101
 USER lifeos
 COPY --from=build /out/service /service
 # The registry of the databases to back up (BACKUP_DATABASES_FILE), as

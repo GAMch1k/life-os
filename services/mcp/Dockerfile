@@ -14,8 +14,13 @@ LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
 # Alpine's security fixes land in between, and the release's Trivy gate fails
 # on a HIGH or CRITICAL vulnerability that has a fix: the build upgrades the
 # packages (SEC-IMG).
-RUN apk upgrade --no-cache \
-    && addgroup -S lifeos && adduser -S -G lifeos lifeos
+# lifeos is uid 100, gid 101 in every image: existing volumes hold files
+# owned by 100:101, and compose's LIFE_OS_INBOX_MEDIA_GID defaults to 101.
+# It is made before apk runs, which may add system users of its own
+# (busybox 1.37.0-r32 adds klogd), and the build fails if the ids move.
+RUN addgroup -S -g 101 lifeos && adduser -S -u 100 -G lifeos lifeos \
+    && apk upgrade --no-cache \
+    && test "$(id -u lifeos):$(id -g lifeos)" = 100:101
 USER lifeos
 COPY --from=build /out/service /service
 EXPOSE 8080
@@ -59,6 +64,8 @@ FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ARG LIFE_OS_AI_PROVIDERS=codex
+# lifeos is uid 100, gid 101, as in the service stage above, made before apk
+# runs; compose.yaml runs the processor as LIFE_OS_CODEX_RUNTIME_UID instead.
 RUN set -eu; \
     packages=""; clis=""; \
     for provider in $(echo "$LIFE_OS_AI_PROVIDERS" | tr ',' ' '); do \
@@ -69,6 +76,7 @@ RUN set -eu; \
       esac; \
     done; \
     if [ -z "$clis" ]; then echo "LIFE_OS_AI_PROVIDERS names no provider (codex, claude)" >&2; exit 1; fi; \
+    addgroup -S -g 101 lifeos; adduser -S -u 100 -G lifeos lifeos; \
     apk upgrade --no-cache; \
     apk add --no-cache tzdata; \
     if [ -n "$packages" ]; then npm install --global $packages; fi; \
@@ -76,7 +84,7 @@ RUN set -eu; \
         /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
         /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm; \
     mkdir -p /workspace; \
-    addgroup -S lifeos && adduser -S -G lifeos lifeos
+    test "$(id -u lifeos):$(id -g lifeos)" = 100:101
 # Claude Code's binary, when the claude-code stage installed it.
 COPY --from=claude-code /out/ /usr/local/bin/
 RUN set -eu; \
