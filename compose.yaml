@@ -991,7 +991,7 @@ services:
   # LIFE_OS_NTFY_PUBLIC_URL. The rest of its configuration is here too, as
   # ntfy's NTFY_* variables, so that no file of the repository is needed.
   ntfy:
-    image: ${LIFE_OS_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.2@sha256:ca35419d29a834824db2440fa9320897fbe40b026c5fc2360c76ed3501b5e716}
+    image: ${LIFE_OS_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.3@sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51}
     profiles: [ntfy]
     command: ["serve"]
     environment:
@@ -1058,7 +1058,7 @@ services:
   # tunnel configuration, and the token comes only from the ignored .env. See
   # docs/operations/cloudflare.md.
   cloudflared:
-    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6}
+    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254}
     profiles: [cloudflare]
     command: ["tunnel", "--metrics", "127.0.0.1:20241", "--management-diagnostics=false", "run"]
     environment:
