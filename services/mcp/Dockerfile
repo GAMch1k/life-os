@@ -5,7 +5,7 @@ WORKDIR /src/services/mcp
 RUN go build -trimpath -ldflags="-s -w" -o /out/service ./cmd/server
 RUN go build -trimpath -ldflags="-s -w" -o /out/processor ./cmd/processor
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS service
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS service
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
@@ -33,7 +33,7 @@ ENTRYPOINT ["/service"]
 # A release install adds the same binary on the owner's server with
 # ./setup.sh claude (services/mcp/claude-code/Dockerfile). Without claude, /out
 # stays empty.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS claude-code
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS claude-code
 ARG LIFE_OS_AI_PROVIDERS=codex
 COPY services/mcp/claude-code/package.json services/mcp/claude-code/package-lock.json services/mcp/claude-code/install.sh /opt/claude-code/
 RUN set -eu; mkdir -p /out; \
@@ -58,7 +58,7 @@ RUN set -eu; mkdir -p /out; \
 # fixes land in between, and the release's Trivy gate fails on a HIGH or
 # CRITICAL vulnerability that has a fix: the build upgrades the packages
 # (SEC-IMG).
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS processor
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS processor
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
