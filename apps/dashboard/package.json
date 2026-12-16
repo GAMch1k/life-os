@@ -31,7 +31,7 @@
     "@fullcalendar/list": "~6.1.22",
     "@fullcalendar/react": "~6.1.22",
     "@fullcalendar/timegrid": "~6.1.22",
-    "better-auth": "1.7.28",
+    "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
@@ -66,10 +66,10 @@
   },
   "overrides": {
     "@ts-morph/common": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.10"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.10"
     },
     "@better-auth/core": "$better-auth"
   }
