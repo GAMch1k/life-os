@@ -628,6 +628,7 @@ test.describe("Status card layout", () => {
     "Calendar sources",
     "Notifications",
     "Bank connection",
+    "Sign-in",
     "Backups",
     "Server",
     "Services",

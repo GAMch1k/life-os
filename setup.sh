@@ -2758,6 +2758,38 @@ cmd_account_keys() {
   say 'Keep a copy of .env with your backups: auth_db needs LIFE_OS_AUTH_SECRET.'
 }
 
+# What the fingerprint of LIFE_OS_AUTH_SECRET is an HMAC of. The Dashboard
+# notes the same fingerprint in auth_db at start
+# (apps/dashboard/src/lib/auth/secret-check.ts), so restore can tell
+# whether the accounts it brings back were saved with .env's secret.
+auth_secret_label='life-os auth secret fingerprint v1'
+
+# The fingerprint of the accounts' secret $1: HMAC-SHA256 of
+# auth_secret_label under it (without the spaces around it, as the
+# Dashboard reads it), the first 32 hex digits. One-way: it gives nothing
+# of the secret away. Plain bash and sha256sum rather than openssl -hmac,
+# so that the secret is never on a command line, where other users of the
+# server could read it in the process list.
+auth_secret_fingerprint() {
+  local key=$1 khex inner inner_bytes='' ipad='' opad='' escape byte i
+  key=${key#"${key%%[![:space:]]*}"}
+  key=${key%"${key##*[![:space:]]}"}
+  khex=$(printf '%s' "$key" | od -An -v -tx1 | tr -d ' \n')
+  # A key longer than SHA-256's 64-byte block is hashed first.
+  ((${#khex} <= 128)) || khex=$(printf '%s' "$key" | sha256sum | cut -c 1-64)
+  while ((${#khex} < 128)); do khex+='00'; done
+  for ((i = 0; i < 128; i += 2)); do
+    byte=$((16#${khex:i:2}))
+    printf -v escape '\\x%02x' $((byte ^ 0x36))
+    ipad+=$escape
+    printf -v escape '\\x%02x' $((byte ^ 0x5c))
+    opad+=$escape
+  done
+  inner=$({ printf '%b' "$ipad" && printf '%s' "$auth_secret_label"; } | sha256sum | cut -c 1-64)
+  for ((i = 0; i < 64; i += 2)); do inner_bytes+="\\x${inner:i:2}"; done
+  { printf '%b' "$opad" && printf '%b' "$inner_bytes"; } | sha256sum | cut -c 1-32
+}
+
 dashboard_running() {
   [[ -n $(docker compose ps -q --status running dashboard 2>/dev/null) ]]
 }
@@ -3635,6 +3667,51 @@ restore_failed() {
   exit 1
 }
 
+# The fingerprint of LIFE_OS_AUTH_SECRET that auth_db holds (the Dashboard
+# notes it at start); nothing when it holds none, as a backup from before
+# the check does. Fails when it cannot be read.
+restore_stored_fingerprint() {
+  # shellcheck disable=SC2016 # expanded by sh in the container
+  docker compose exec -T postgres sh -c 'exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d auth_db' \
+    <<<"SELECT value #>> '{}' FROM server_settings WHERE key = 'auth_secret_fingerprint';"
+}
+
+# Once auth_db is restored, before Life OS starts again: whether the
+# accounts were saved with .env's LIFE_OS_AUTH_SECRET. With another one,
+# two-factor sign-in and the sessions cannot work ($docs/backups.md#the-accounts-secret),
+# so Life OS stays stopped, as when a database fails, and restore says what
+# to do. Never prints either secret, nor their fingerprints.
+restore_check_auth_secret() {
+  local stored
+  if ! stored=$(restore_stored_fingerprint 2>/dev/null) || [[ -n $stored && ! $stored =~ ^[0-9a-f]{32}$ ]]; then
+    warn 'which LIFE_OS_AUTH_SECRET the accounts were saved with could not be read, so it is not checked here. The Status page checks it once Life OS runs.'
+    return 0
+  fi
+  if [[ -z $stored ]]; then
+    say 'The accounts are from before Life OS noted its LIFE_OS_AUTH_SECRET: the Status page checks it once Life OS runs.'
+    return 0
+  fi
+  if [[ $stored == "$(auth_secret_fingerprint "$(env_get LIFE_OS_AUTH_SECRET 2>/dev/null || true)")" ]]; then
+    say 'LIFE_OS_AUTH_SECRET in .env is the one the accounts were saved with.'
+    return 0
+  fi
+  {
+    printf '\nsetup: the accounts in backup %s were saved with a different LIFE_OS_AUTH_SECRET than the one in .env.\n' "$run"
+    printf 'With this .env, two-factor sign-in cannot work, so an account that has it cannot sign in, and existing sessions are void.\n'
+    printf 'The %d databases are restored from backup %s, each checked against it. Life OS stays stopped (PostgreSQL runs), so that nothing uses the accounts with the wrong secret. Then:\n' "${#databases[@]}" "$run"
+    printf "  1. copy the line LIFE_OS_AUTH_SECRET=... from the old server's .env into this .env, in place of the one there;\n"
+    if is_checkout; then
+      printf '  2. start Life OS: docker compose up -d --no-build --no-deps dashboard && docker compose start\n'
+    else
+      printf '  2. start Life OS: ./setup.sh up\n'
+    fi
+    [[ -z $safety ]] || printf '  or go back to what it held before: ./setup.sh restore %s --skip-backup\n' "$safety"
+    printf "  only if the old .env is lost: start Life OS as in 2, then ./setup.sh recover-owner --reset-2fa turns the owner's two-factor sign-in off (turn it on again after signing in).\n"
+    printf 'More: %s/backups.md#the-accounts-secret\n' "$docs"
+  } >&2
+  exit 1
+}
+
 cmd_restore() {
   local arg=${1:-latest} run manifest when db out line safety='' kept=0 images='' copied damaged bigger small_warning=''
   local -a databases=() running=() writers=() restored=() to_start=()
@@ -3776,6 +3853,7 @@ cmd_restore() {
       warn 'some Inbox images were not copied back (above); the databases are restored all the same.'
     fi
   done
+  [[ " ${databases[*]} " != *' auth_db '* ]] || restore_check_auth_secret
 
   step 'Starting Life OS again'
   for line in "${running[@]}"; do

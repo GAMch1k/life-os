@@ -138,6 +138,20 @@ case $1 in
             for path in ${STUB_ROTATE:-}; do rm -r "$path"; done
             echo 'Backup 20261122T130000Z succeeded in 1.0 s (manual, all databases), 3.5 KiB.'
             ;;
+          # psql in PostgreSQL's container (./setup.sh restore reads the
+          # fingerprint of LIFE_OS_AUTH_SECRET from auth_db): the query on
+          # stdin (logged as "psql <query>"); prints STUB_AUTH_FINGERPRINT
+          # (none: a backup from before the check), or fails with
+          # STUB_PSQL_EXIT.
+          'exec -T postgres '*)
+            query=$(cat)
+            printf 'psql %s\n' "$query" >>"$STUB_LOG"
+            if [[ ${STUB_PSQL_EXIT:-0} != 0 ]]; then
+              echo 'psql: error: connection to server on socket failed' >&2
+              exit "$STUB_PSQL_EXIT"
+            fi
+            [[ -z ${STUB_AUTH_FINGERPRINT:-} ]] || printf '%s\n' "$STUB_AUTH_FINGERPRINT"
+            ;;
           *) exit "${STUB_BACKUP_EXIT:-0}" ;;
         esac
         ;;
@@ -351,6 +365,8 @@ has_profile() { [[ ,$(value COMPOSE_PROFILES), == *",$1,"* ]]; }
 has_line() { grep -qxF -- "$1" "$case_dir/.env"; }
 output_has() { grep -qF -- "$1" "$case_dir.last"; }
 logged() { grep -qF -- "$1" "$case_dir.log"; }
+# The number of the first line of the case's log that matches the regex.
+log_line() { grep -nE -m 1 -- "$1" "$case_dir.log" | cut -d: -f1; }
 mode() { stat -c %a "$1"; }
 
 # No secret from .env (or the .env file $1) appears in anything the case
@@ -2173,6 +2189,31 @@ ok 'says to build it first' output_has 'docker compose build processor'
 ok 'and builds no local image' bash -c "! grep -qE '^docker (build|pull)' '$case_dir.log'"
 ok 'nor points the processor at one' test -z "$(value LIFE_OS_PROCESSOR_IMAGE)"
 
+# ---------- The accounts' secret ----------
+# setup.sh's fingerprint of LIFE_OS_AUTH_SECRET (auth_secret_fingerprint,
+# plain bash so that the secret is on no command line) is the Dashboard's
+# (apps/dashboard/src/lib/auth/secret-check.ts, whose test checks the same
+# vector and runs this function too): HMAC-SHA256, as openssl computes it,
+# of the same label, the first 32 hex digits.
+fingerprint_code=$(awk '/^auth_secret_label=/ { on = 1 } on { print } on && /^}$/ { exit }' setup.sh)
+fingerprint() { (eval "$fingerprint_code" && auth_secret_fingerprint "$1"); }
+openssl_fingerprint() {
+  printf '%s' 'life-os auth secret fingerprint v1' | openssl dgst -sha256 -hmac "$1" | awk '{ print $NF }' | cut -c 1-32
+}
+ok "setup.sh's label is the Dashboard's" grep -qxF "auth_secret_label='life-os auth secret fingerprint v1'" setup.sh
+ok "the Dashboard's label is the same" grep -qF '"life-os auth secret fingerprint v1"' apps/dashboard/src/lib/auth/secret-check.ts
+ok 'the vector the Dashboard checks' test "$(fingerprint 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)" = df79f46bbb0819bebb8eeb5257b25469
+# Keys as setup.sh makes them, of every length around SHA-256's 64-byte
+# block (longer ones are hashed first), and bytes that XOR to zero.
+# shellcheck disable=SC2016 # a key with $ and quotes, literally
+for key in a Jefe "$(openssl rand -hex 32)" "$(printf '6%.0s' {1..64})" "$(printf '6%.0s' {1..65})" \
+  "$(printf 'x%.0s' {1..200})" "$(openssl rand -base64 48 | tr -d '\n')" 'sp ace$and"quotes\back'; do
+  ok "HMAC-SHA256 as openssl computes it, with a ${#key}-byte key" test "$(fingerprint "$key")" = "$(openssl_fingerprint "$key")"
+done
+# shellcheck disable=SC2034 # auth_secret_fingerprint reads the label
+ok 'RFC 4231, test case 2' test "$(eval "$fingerprint_code" && auth_secret_label='what do ya want for nothing?' && auth_secret_fingerprint Jefe)" = 5bdcc146bf60754e6a042426089575c7
+ok 'without the spaces around the secret, as the Dashboard reads it' test "$(fingerprint $'  abc\t ')" = "$(openssl_fingerprint abc)"
+
 # ---------- Restore ----------
 # ./setup.sh restore picks a backup, checks it, stops Life OS, backs up what
 # it holds, restores each database with restore-database (stand-ins here),
@@ -2279,6 +2320,7 @@ ok 'and the images' output_has 'Inbox images: 1 copied back onto the volume'
 ok 'how to go back' output_has 'To go back to it: ./setup.sh restore 20261122T130000Z'
 ok 'and which backup the backup service keeps now' output_has 'instead of 20261120T021500Z'
 ok 'and what backups do not hold' output_has '.env and the AI sign-in'
+ok 'accounts from before Life OS noted its secret: one line' output_has 'The accounts are from before Life OS noted its LIFE_OS_AUTH_SECRET: the Status page checks it once Life OS runs.'
 ok 'no warning' bash -c "! grep -q '^Warning: ' '$case_dir.last'"
 
 # By its name, a backup taken before a restore; one that is not a backup of
@@ -2337,6 +2379,58 @@ ok 'how to try again' output_has 'try again, without another backup first: ./set
 ok 'how to go back' output_has './setup.sh restore 20261122T130000Z --skip-backup'
 ok 'Life OS stays stopped' bash -c "! grep -q 'compose start' '$case_dir.log'"
 ok 'no secret printed' no_secret_printed
+
+# The accounts' secret: once auth_db is restored, before Life OS starts,
+# the fingerprint of LIFE_OS_AUTH_SECRET it holds (from psql in PostgreSQL's
+# container) is compared with .env's.
+secret_fingerprint=$(openssl_fingerprint "$(value LIFE_OS_AUTH_SECRET)")
+other_fingerprint=0123456789abcdef0123456789abcdef
+: >"$case_dir.log"
+run LIFE_OS_SETUP_RESTORE_TOOLS="$restore_tools" STUB_RUNNING="$running" LIFE_OS_SETUP_WAIT_SECONDS=5 \
+  STUB_AUTH_FINGERPRINT="$secret_fingerprint" -- --yes restore
+ok 'restore of accounts saved with the same secret' test "$status" -eq 0
+ok 'reads the fingerprint auth_db holds' logged "psql SELECT value #>> '{}' FROM server_settings WHERE key = 'auth_secret_fingerprint';"
+ok 'from auth_db, as the PostgreSQL admin in its container' logged "docker compose exec -T postgres sh -c exec psql -X -q -At -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d auth_db"
+ok 'after restoring auth_db' test "$(log_line '^restore-database auth_db [0-9TZ]+ --confirm')" -lt "$(log_line '^psql ')"
+ok 'before starting Life OS again' test "$(log_line '^psql ')" -lt "$(log_line '^docker compose start')"
+ok 'says the secret matches' output_has 'LIFE_OS_AUTH_SECRET in .env is the one the accounts were saved with.'
+ok 'and starts Life OS again' logged 'docker compose start backup tasks inbox dashboard gateway'
+: >"$case_dir.log"
+run LIFE_OS_SETUP_RESTORE_TOOLS="$restore_tools" STUB_RUNNING="$running" LIFE_OS_SETUP_WAIT_SECONDS=5 \
+  STUB_AUTH_FINGERPRINT="$other_fingerprint" -- --yes restore
+ok 'restore of accounts saved with another secret stops' test "$status" -eq 1
+ok 'says so' output_has 'setup: the accounts in backup 20261121T021500Z were saved with a different LIFE_OS_AUTH_SECRET than the one in .env.'
+ok 'and what that breaks' output_has 'two-factor sign-in cannot work, so an account that has it cannot sign in, and existing sessions are void.'
+ok 'after restoring every database' test "$(restore_steps | sed 's/^.*--verify;//')" = 'stop tasks inbox dashboard gateway;exec -T backup /service now;stop backup;tasks_db 20261121T021500Z --confirm;inbox_db 20261121T021500Z --confirm;auth_db 20261121T021500Z --confirm'
+ok 'which it says' output_has 'The 3 databases are restored from backup 20261121T021500Z, each checked against it.'
+ok 'Life OS stays stopped' bash -c "! grep -q 'compose start' '$case_dir.log'"
+ok 'and says so' output_has 'Life OS stays stopped (PostgreSQL runs), so that nothing uses the accounts with the wrong secret.'
+ok 'what to copy' output_has "1. copy the line LIFE_OS_AUTH_SECRET=... from the old server's .env into this .env, in place of the one there;"
+ok 'then up' output_has '2. start Life OS: ./setup.sh up'
+ok 'how to go back' output_has 'or go back to what it held before: ./setup.sh restore 20261122T130000Z --skip-backup'
+ok 'what to do without the old .env' output_has 'only if the old .env is lost: start Life OS as in 2, then ./setup.sh recover-owner --reset-2fa'
+ok 'and where the docs say more' output_has '/docs/install/backups.md#the-accounts-secret'
+ok 'never the secret' no_secret_printed
+ok 'nor a fingerprint' bash -c "! grep -qE '$secret_fingerprint|$other_fingerprint' '$case_out'"
+# Without --yes it asks before the restore, never after: the answer
+# restores, and the other secret stops it all the same.
+printf 'y\n' >"$work/answers"
+stdin=$work/answers
+run LIFE_OS_SETUP_RESTORE_TOOLS="$restore_tools" STUB_RUNNING="$running" STUB_AUTH_FINGERPRINT="$other_fingerprint" -- restore
+stdin=/dev/null
+ok 'asked, restore of another secret stops too' test "$status" -eq 1
+ok 'with the same message' output_has 'were saved with a different LIFE_OS_AUTH_SECRET than the one in .env.'
+# The fingerprint cannot be read: a warning, and Life OS starts as before.
+: >"$case_dir.log"
+run LIFE_OS_SETUP_RESTORE_TOOLS="$restore_tools" STUB_RUNNING="$running" LIFE_OS_SETUP_WAIT_SECONDS=5 \
+  STUB_PSQL_EXIT=2 -- --yes restore
+ok 'restore when the fingerprint cannot be read' test "$status" -eq 0
+ok 'warns that it is not checked' output_has 'Warning: which LIFE_OS_AUTH_SECRET the accounts were saved with could not be read, so it is not checked here.'
+ok 'and starts Life OS again' logged 'docker compose start backup tasks inbox dashboard gateway'
+run LIFE_OS_SETUP_RESTORE_TOOLS="$restore_tools" STUB_RUNNING="$running" LIFE_OS_SETUP_WAIT_SECONDS=5 \
+  STUB_AUTH_FINGERPRINT='not a fingerprint' -- --yes restore
+ok 'nor something else in its place' output_has 'Warning: which LIFE_OS_AUTH_SECRET the accounts were saved with could not be read'
+ok 'which restores all the same' test "$status" -eq 0
 
 # On a new server, the empty Life OS backs itself up a minute after it
 # starts (and again each night): those backups are the newest, and much
@@ -2430,6 +2524,10 @@ ok "with the clone's tools and registry" logged "restore-database tasks_db 20261
 ok 'in UTC, as its .env says' output_has 'as it was at 2026-11-21 02:15 (UTC)'
 ok 'starts again without recreating anything' logged 'docker compose start backup tasks inbox dashboard gateway'
 ok 'never up' bash -c "! grep -q 'compose up' '$case_dir.log'"
+run STUB_RUNNING="$running" STUB_AUTH_FINGERPRINT=0123456789abcdef0123456789abcdef -- --yes restore --skip-backup
+ok 'another secret in a clone stops too' test "$status" -eq 1
+ok 'and says to recreate the Dashboard with the old secret, then start the rest' \
+  output_has '2. start Life OS: docker compose up -d --no-build --no-deps dashboard && docker compose start'
 
 # ---------- One list of Whisper languages ----------
 # setup.sh's copy of whisper.cpp's language codes is the list the whisper
