@@ -10,6 +10,7 @@ import type { components as CalendarFeedsComponents } from "@/lib/api/generated/
 import { foodClient } from "@/lib/api/food-client";
 import type { components as FoodComponents } from "@/lib/api/generated/food";
 import { googleCalendarClient } from "@/lib/api/google-calendar-client";
+import type { AuthSecretCheck } from "@/lib/auth/secret-check";
 import { hostHealthClient } from "@/lib/api/host-health-client";
 import { inboxClient } from "@/lib/api/inbox-client";
 import type { components as InboxComponents } from "@/lib/api/generated/inbox";
@@ -56,7 +57,9 @@ import { configuredTimeZone, userTimeZone } from "@/lib/user-time-zone";
 // - the banking integration's connections (consent and sync state),
 // - the backup service's status (the last backups and restore check),
 // - host-health's view of the server (memory, load, disks, containers),
-// - each owning service's /ready endpoint.
+// - each owning service's /ready endpoint,
+// - and the Dashboard's own check of LIFE_OS_AUTH_SECRET against auth_db
+//   (src/lib/auth/secret-check.ts).
 // Nothing here is inferred from UI behaviour.
 
 export type InboxBacklog = InboxComponents["schemas"]["InboxBacklog"];
@@ -516,6 +519,7 @@ export type StatusCheck = {
     | "calendar"
     | "notifications"
     | "banking"
+    | "sign-in"
     | "backups"
     | "server"
     | "services";
@@ -619,6 +623,12 @@ export type RuntimeSignals = {
    * not checked (the check is left out).
    */
   bankConnections?: BankConnectionList | null;
+  /**
+   * Whether LIFE_OS_AUTH_SECRET is the one the accounts were saved with
+   * (src/lib/auth/secret-check.ts); null when that could not be said,
+   * absent when not checked (the check is left out either way).
+   */
+  signIn?: AuthSecretCheck | null;
   /**
    * The backup service's status; null when it could not be read, absent
    * when not checked (the check is left out).
@@ -2202,6 +2212,46 @@ type Issue = {
   action: string;
 };
 
+/** What to do when the accounts were saved with another secret. */
+export const SIGN_IN_SECRET_ACTION =
+  "Put the LIFE_OS_AUTH_SECRET from the old server's .env back into .env, then restart Life OS: ./setup.sh up. With the old secret back, two-factor sign-in works again. Only if the old .env is lost: ./setup.sh recover-owner --reset-2fa turns the owner's two-factor sign-in off, to turn on again (docs/install/backups.md#the-accounts-secret).";
+
+/**
+ * The Sign-in check: whether LIFE_OS_AUTH_SECRET is the secret the accounts
+ * were saved with (src/lib/auth/secret-check.ts). A problem when it is not,
+ * as after a restore into an install with a new .env: the two-factor
+ * secrets cannot be read and the sessions are void. Left out (null) when
+ * that cannot be said, as when auth_db cannot be read.
+ */
+export function signInCheck(
+  result: AuthSecretCheck | null,
+): StatusCheck | null {
+  if (result === null) return null;
+  const base = { id: "sign-in" as const, title: "Sign-in" };
+  if (result.state !== "differs") {
+    return {
+      ...base,
+      state: "ok",
+      summary:
+        "LIFE_OS_AUTH_SECRET is the secret the accounts were saved with: two-factor sign-in and sessions work.",
+      facts: [],
+    };
+  }
+  return {
+    ...base,
+    state: "problem",
+    summary:
+      "The accounts were saved with a different LIFE_OS_AUTH_SECRET than the one in .env: two-factor sign-in and existing sessions cannot work.",
+    action: SIGN_IN_SECRET_ACTION,
+    facts: [
+      {
+        label: "Two-factor secrets it cannot read",
+        value: `${result.unreadable} of ${result.total}`,
+      },
+    ],
+  };
+}
+
 /**
  * The Backups check. Left out (null) when the status cannot be read while
  * Services already reports the backup service not ready, so one outage is
@@ -2726,6 +2776,7 @@ export function toRuntimeStatus(
     ...(signals.bankConnections === undefined
       ? []
       : [bankingCheck(signals.bankConnections, now, timeZone)]),
+    ...(signals.signIn === undefined ? [] : [signInCheck(signals.signIn)]),
     ...(signals.backups === undefined
       ? []
       : [backupsCheck(signals.backups, signals.services, now, timeZone)]),
@@ -2880,6 +2931,11 @@ export async function getRuntimeStatus(
     .GET("/v1/notifications/status", timeout)
     .then(({ data }) => data ?? null)
     .catch(() => null);
+  // The Dashboard's own: loaded here, not at import, so that the checks
+  // above stay testable without auth_db.
+  const signIn = import("@/lib/auth/runtime")
+    .then(({ authSecretStatus }) => authSecretStatus())
+    .catch(() => null);
   const [
     processor,
     inbox,
@@ -2950,6 +3006,7 @@ export async function getRuntimeStatus(
       taskReminders: await taskReminders,
       foodReminders: await foodReminders,
       bankConnections: await bankConnections,
+      signIn: await signIn,
       backups: await backups,
       server: await server,
       services,

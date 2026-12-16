@@ -19,6 +19,7 @@ import {
   pruneExpiredKeys,
 } from "./keys";
 import { McpTokenVerifier, pruneOAuthClients } from "./oauth";
+import { type AuthSecretCheck, AuthSecretWatch } from "./secret-check";
 import { processRevocations } from "./security-hooks";
 import { LegacyUseLog, noteSigningKey, pruneSecurityLog } from "./security-log";
 import { createAuth, mcpResource } from "./server";
@@ -115,6 +116,7 @@ export function createRuntime(
     legacyUses: new LegacyUseLog(pool),
     keyUses: new KeyUseLog(pool),
     mcpTokens: new McpTokenVerifier(pool, env.publicUrl, mcpResource(env)),
+    authSecret: new AuthSecretWatch(pool, env.secret),
     keyCleanup: () => {
       // One run at a time; the minute's timer catches up with the rest.
       cleaning ??= processKeyCleanup(pool, cleanup)
@@ -141,7 +143,9 @@ const TIMERS = Symbol.for("lifeos.auth.timers");
  * minute, entries older than a year are deleted at start and once a day,
  * and a signing key that changed since the last start is logged as
  * rotated. With P21-06, also the push subscriptions of revoked device keys
- * (every minute) and MCP clients nobody connected (once a day).
+ * (every minute) and MCP clients nobody connected (once a day). And at
+ * start, whether LIFE_OS_AUTH_SECRET is the one the accounts were saved
+ * with (secret-check.ts): its log says so when it is not.
  */
 export function startSecurityLog(rt: CheckRuntime) {
   const holder = globalThis as { [TIMERS]?: boolean };
@@ -171,6 +175,14 @@ export function startSecurityLog(rt: CheckRuntime) {
       (error as Error).message,
     ),
   );
+  void rt.authSecret
+    ?.check()
+    .catch((error) =>
+      console.error(
+        "sign-in: LIFE_OS_AUTH_SECRET could not be checked against the accounts; Status checks it again",
+        (error as Error).message,
+      ),
+    );
   rt.keyCleanup?.();
   // Credential revocations that an admin action, a password reset, or a
   // password change could not finish at once (security-hooks.ts).
@@ -196,4 +208,17 @@ export function authRuntime(): CheckRuntime {
   const holder = globalThis as Holder;
   holder[KEY] ??= createRuntime();
   return holder[KEY];
+}
+
+/**
+ * For Status: whether LIFE_OS_AUTH_SECRET is the one the accounts were
+ * saved with; null when that cannot be said (auth_db or the sign-in
+ * settings cannot be read, which the log says).
+ */
+export async function authSecretStatus(): Promise<AuthSecretCheck | null> {
+  try {
+    return (await authRuntime().authSecret?.check()) ?? null;
+  } catch {
+    return null;
+  }
 }

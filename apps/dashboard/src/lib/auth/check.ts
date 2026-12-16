@@ -16,6 +16,7 @@ import {
   type Via,
 } from "./identity";
 import { checkKey, isKeyShaped, type KeyKind, type KeyUseLog } from "./keys";
+import type { AuthSecretWatch } from "./secret-check";
 import {
   findGrant,
   isJwtShaped,
@@ -149,6 +150,11 @@ export type CheckRuntime = {
   emailLimiter?: EmailLimiter;
   /** Sends the security alerts that are due now (email-alerts.ts). */
   emailAlerts?: () => Promise<void>;
+  /**
+   * Whether LIFE_OS_AUTH_SECRET is the one the accounts were saved with
+   * (secret-check.ts), for the log at start and Status.
+   */
+  authSecret?: AuthSecretWatch;
 };
 
 /** Legacy access, cached for a few seconds: the check reads it often. */

@@ -38,6 +38,7 @@ const CHECK_MODULES: Record<StatusCheck["id"], string | null> = {
   calendar: "Calendar",
   notifications: "Notifications",
   banking: "Bank sync",
+  "sign-in": null,
   backups: null,
   server: null,
   services: null,
