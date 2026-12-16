@@ -229,7 +229,9 @@ func TestCalendarUpdateMovesAnEventKeepingItsLength(t *testing.T) {
 	if moved := out["moved"].(map[string]any); moved["from"] != "Fri 16 Oct 2026, 23:30 CEST – Sat 17 Oct 2026, 00:15 CEST" || moved["to"] != "Sat 17 Oct 2026, 00:30–01:15 CEST" {
 		t.Fatalf("moved = %#v", moved)
 	}
-	if out["durationMinutes"] != 45.0 || out["location"] != "Office" {
+	// The client decodes structured content's numbers as json.Number
+	// (go-sdk 1.9), exactly as the server wrote them.
+	if out["durationMinutes"] != json.Number("45") || out["location"] != "Office" {
 		t.Fatalf("answer = %#v", out)
 	}
 	// Moved to a date with a new title; the time of day and length stay.

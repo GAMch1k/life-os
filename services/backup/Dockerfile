@@ -2,11 +2,11 @@
 # are exactly the server's version. compose.yaml passes its PostgreSQL image
 # (LIFE_OS_POSTGRES_IMAGE, else its pinned default); keep this default equal
 # to that one, digest included, for a build without compose.
-ARG POSTGRES_IMAGE=postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+ARG POSTGRES_IMAGE=postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
 
 # Build from the repository root so the service can use the local shared
 # infrastructure module.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
 
 WORKDIR /src
 COPY . .

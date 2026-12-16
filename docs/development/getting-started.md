@@ -1,6 +1,6 @@
 # Getting started and testing
 
-Install Docker Compose v2, Go 1.27.4+, Node 22+, `sqlc`, `oapi-codegen`, and `migrate`. Copy `.env.example` to ignored `.env`, then run:
+Install Docker Compose v2, Go 1.27.5+, Node 22+, `sqlc`, `oapi-codegen`, and `migrate`. Copy `.env.example` to ignored `.env`, then run:
 
 ```sh
 make life-up

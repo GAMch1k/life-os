@@ -1,14 +1,14 @@
 module github.com/GAMch1k/life-os/services/mcp
 
-go 1.27.4
+go 1.27.5
 
 replace github.com/GAMch1k/life-os/pkg => ../../pkg
 
 require (
 	github.com/GAMch1k/life-os/pkg v0.0.0-00010101000000-000000000000
 	github.com/google/uuid v1.6.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
-	golang.org/x/text v0.44.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
+	golang.org/x/text v0.45.0
 )
 
 require (
@@ -27,8 +27,8 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.78.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
