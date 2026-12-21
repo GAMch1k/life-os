@@ -31,7 +31,7 @@
     "@fullcalendar/list": "~6.1.22",
     "@fullcalendar/react": "~6.1.22",
     "@fullcalendar/timegrid": "~6.1.22",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
