@@ -1,6 +1,6 @@
 # Build from the repository root so the template can use the local shared
 # infrastructure module. Generated services pass their own path as SERVICE_DIR.
-FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 
 WORKDIR /src
 COPY . .
@@ -10,7 +10,7 @@ WORKDIR /src/${SERVICE_DIR}
 RUN go build -trimpath -ldflags="-s -w" -o /out/service ./cmd/server
 RUN go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \

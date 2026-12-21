@@ -1,11 +1,11 @@
-FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 COPY . .
 WORKDIR /src/services/mcp
 RUN go build -trimpath -ldflags="-s -w" -o /out/service ./cmd/server
 RUN go build -trimpath -ldflags="-s -w" -o /out/processor ./cmd/processor
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS service
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS service
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
@@ -33,7 +33,7 @@ ENTRYPOINT ["/service"]
 # A release install adds the same binary on the owner's server with
 # ./setup.sh claude (services/mcp/claude-code/Dockerfile). Without claude, /out
 # stays empty.
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS claude-code
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS claude-code
 ARG LIFE_OS_AI_PROVIDERS=codex
 COPY services/mcp/claude-code/package.json services/mcp/claude-code/package-lock.json services/mcp/claude-code/install.sh /opt/claude-code/
 RUN set -eu; mkdir -p /out; \
@@ -58,7 +58,7 @@ RUN set -eu; mkdir -p /out; \
 # fixes land in between, and the release's Trivy gate fails on a HIGH or
 # CRITICAL vulnerability that has a fix: the build upgrades the packages
 # (SEC-IMG).
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS processor
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS processor
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \

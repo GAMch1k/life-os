@@ -7,7 +7,7 @@
 # vulnerabilities. go install checks the module against the Go checksum
 # database. Update MIGRATE_VERSION deliberately, as a ticket.
 # Built from the repository root (the services' migrations).
-FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG MIGRATE_VERSION=v4.20.1
 RUN CGO_ENABLED=0 GOBIN=/out go install -trimpath -ldflags="-s -w -X main.Version=${MIGRATE_VERSION}" -tags "postgres file" \
       "github.com/golang-migrate/migrate/v4/cmd/migrate@${MIGRATE_VERSION}"
@@ -24,7 +24,7 @@ RUN mkdir /out/migrations \
     && cp -R /src/auth-migrations /out/migrations/auth \
     && chmod -R a+rX,go-w /out/migrations
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
