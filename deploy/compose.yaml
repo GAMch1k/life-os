@@ -19,7 +19,7 @@ name: lifeos
 
 services:
   postgres:
-    image: ${LIFE_OS_POSTGRES_IMAGE:-postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58}
+    image: ${LIFE_OS_POSTGRES_IMAGE:-postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5}
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${LIFE_OS_POSTGRES_DB:-postgres}
@@ -1209,7 +1209,7 @@ services:
       start_period: 20s
 
   cloudflared:
-    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254}
+    image: ${LIFE_OS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4}
     profiles:
       - cloudflare
     command:
