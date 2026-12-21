@@ -14,7 +14,7 @@
 ARG LIFE_OS_PROCESSOR_BASE
 
 # The processor image's own base (services/mcp/Dockerfile), with npm.
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS claude-code
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS claude-code
 COPY package.json package-lock.json install.sh /opt/claude-code/
 RUN sh /opt/claude-code/install.sh /out
 
