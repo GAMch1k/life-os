@@ -1,6 +1,6 @@
 # The build stage's Alpine is the runtime's (python:3.15-alpine), so
 # whisper-cli links against the libstdc++ it runs with.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS whisper-build
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS whisper-build
 RUN apk add --no-cache build-base cmake git
 # A fixed whisper.cpp release rather than whatever was newest at build time:
 # v1.9.5 is the version the image had been built from (October 2026). The
@@ -26,7 +26,7 @@ RUN sed -n '/^static const std::map<std::string, std::pair<int, std::string>> g_
     && test "$(wc -l </tmp/whisper-languages)" -gt 0 \
     && grep -v '^#' /src/languages.txt | sort | diff -u /tmp/whisper-languages -
 
-FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 # The image's source and license; on ghcr.io this links its package to the
 # repository (docs/operations/releases.md).
 LABEL org.opencontainers.image.source="https://github.com/GAMch1k/life-os" \
