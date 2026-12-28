@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/GAMch1k/life-os/pkg v0.0.0
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/oapi-codegen/runtime v1.10.0
 	golang.org/x/sys v0.51.0
 )
